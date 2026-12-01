@@ -19,3 +19,7 @@ webtalk*
 obj_dir/
 *.fst
 *.vcd
+
+# ---- Experiment build (experiment/build.tcl) ----
+experiment/build/
+__pycache__/

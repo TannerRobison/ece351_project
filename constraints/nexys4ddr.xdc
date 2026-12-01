@@ -58,8 +58,6 @@ set_false_path -from [get_ports {CPU_RESETN BTNC BTNL BTNR SW[*]}]
 ## ---- Configuration ----
 set_property CFGBVS VCCO [current_design]
 set_property CONFIG_VOLTAGE 3.3 [current_design]
-<<<<<<< HEAD
-=======
 
 ## ---- Seven-segment display (all active low) ----
 set_property -dict { PACKAGE_PIN T10 IOSTANDARD LVCMOS33 } [get_ports {SEG[0]}]
@@ -79,4 +77,3 @@ set_property -dict { PACKAGE_PIN P14 IOSTANDARD LVCMOS33 } [get_ports {AN[4]}]
 set_property -dict { PACKAGE_PIN T14 IOSTANDARD LVCMOS33 } [get_ports {AN[5]}]
 set_property -dict { PACKAGE_PIN K2  IOSTANDARD LVCMOS33 } [get_ports {AN[6]}]
 set_property -dict { PACKAGE_PIN U13 IOSTANDARD LVCMOS33 } [get_ports {AN[7]}]
->>>>>>> 64841a02f828cc7c0da4bdd50343b8593ecdedaf
