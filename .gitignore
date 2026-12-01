@@ -23,3 +23,4 @@ obj_dir/
 # ---- Experiment build (experiment/build.tcl) ----
 experiment/build/
 __pycache__/
+experiments_vivado/
