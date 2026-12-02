@@ -9,11 +9,37 @@
 \usepackage{xcolor}
 \usepackage{svg}
 \usepackage[backgroundcolor=red!50]{todonotes}
+\usepackage{listings}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
 %% To do notes set up
 \setuptodonotes{inline}
+
+%% Source listings (Appendix B)
+\lstdefinelanguage{SystemVerilog}[]{Verilog}{
+  morekeywords={logic, bit, int, unsigned, string, real, always_ff,
+    always_comb, typedef, enum, automatic, localparam, timeunit,
+    timeprecision, return, foreach, do, ref, void}
+}
+\lstset{
+  language=SystemVerilog,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape\color{black!60},
+  numbers=left,
+  numberstyle=\tiny\color{black!50},
+  numbersep=6pt,
+  frame=lines,
+  columns=fullflexible,
+  keepspaces=true,
+  upquote=true,
+  literate={"}{{\char34}}1,
+  showstringspaces=false,
+  breaklines=true,
+  postbreak=\mbox{$\hookrightarrow$\space},
+  captionpos=t
+}
 \begin{document}
 
 \title{A memristor-based stochastic number generator for low-cost arithmetic \\
@@ -46,21 +72,23 @@ rencadua@pdx.edu}
     though most of their workloads, like image processing or neural network inferencing,
     tolerate small computational errors, making them suitable for stochastic
     computing (SC). SC encodes values as the probability of a 1 appearing in a random
-    bitstream. Arithmetic with this is simplified to single gates, with multiplication
-    being done with an AND gate, and scaled addition with a
-    multiplexer. Individual bit errors have only a minor effect on the result.
-    The stochastic number generators (SNGs) that produce the random bitstreams usually
-    dominate the cost of these systems, reducing the validity of the advantages. 
-    This paper proposes using a behavioral SNG model using the memristor stochastic
-    switching model proposed by Naous et al., in which
-    pseudorandom values are compared with the voltage-dependent switching probability.
-    This presents the applied voltage as a control knob for setting the stochastic value.
-    We will pair the SNG with a multiplier and scaled adder and evaluate the circuit
-    in 2 ways: the encoding accuracy of the voltage-to-probability mapping and
-    the arithmetic error as a function of bitstream length.
-    An additional stretch goal of the project will be to implement the unit in
-    an image processing case study to reveal the effects of progressive precision
-    and graceful degradation.
+    bitstream, so multiplication is a single AND gate and scaled addition a
+    multiplexer. The stochastic number generators (SNGs) that produce the bitstreams
+    usually dominate the cost of these systems.
+    We built a behavioral SNG on an FPGA that emulates the voltage-dependent
+    switching probability of a memristor, using the stochastic switching model of
+    Naous et al., so that an applied voltage sets the encoded value. Three SNGs
+    drive an AND multiplier and a MUX scaled adder on a Nexys~4~DDR board,
+    controlled by a host PC over UART. Over 29,952 hardware runs, all matching a
+    bit-exact software model, the RMS encoding error fell from 0.10 at a bitstream
+    length of 16 to 0.0018 at 32,768, roughly as $1/\sqrt{L}$, and over a full
+    65,535-bit LFSR period it was limited only by lookup-table rounding
+    ($<8\times10^{-6}$). Multiplication and scaled addition followed the same trend,
+    with RMS errors of 0.029 and 0.034 at $L=256$. Errors were up to 1.5 times those of an
+    ideal random bitstream, which we traced to correlation between consecutive
+    LFSR states. The complete design used under 0.5\% of the FPGA's logic and
+    met timing at 100~MHz. In an image brightness case study, PSNR rose from 27.2~dB to
+    48.3~dB as $L$ increased from 256 to 4096.
 
 \end{abstract}
 
@@ -89,14 +117,14 @@ behavior as a voltage-dependent switching probability. This maps a voltage to a
 probability, which presents the voltage as a natural control knob for setting a 
 stochastic value.
 
-This paper proposes using this voltage-dependent switching probability to create a
-behavioral Stochastic Number Generator (SNG) model implemented on an FPGA.
-The model will work by comparing pseudorandom
-values with the $P_{switch}(V)$ equation, allowing for the applied voltage control knob.
-The SNG will be paired with a scaled adder and multiplier to perform arithmetic on
-these streams, and the device will be evaluated in 2 ways: the encoding accuracy of the
-voltage-to-probability mapping and the arithmetic error as a function of the
-bitstream length.
+This paper uses this voltage-dependent switching probability to build a
+behavioral Stochastic Number Generator (SNG) on an FPGA.
+The SNG compares pseudorandom values with a table of $P_{switch}(V)$, so the
+applied voltage acts as the control knob. Three SNGs feed a scaled adder and a
+multiplier, and the system was evaluated in two ways: the encoding accuracy of the
+voltage-to-probability mapping, and the arithmetic error as a function of
+bitstream length. An image processing case study shows how output quality
+improves with bitstream length.
 
 \section{Background}
 \subsection{Stochastic Computing}
@@ -245,17 +273,57 @@ memory, but it is exactly what stochastic computing needs: pulsing a
 memristor once per clock cycle produces a random bitstream whose fraction of
 1s is set by the voltage~\cite{gaba2013stochastic}.
 
-\section{Proposed Design \& Methodology}
+\section{Design \& Methodology}
 
-\subsection{FPGA Design}
-The system will be implemented in SystemVerilog and deployed on a Basys~3
-(Artix-7) FPGA using Vivado, clocked by the board's 100~MHz oscillator.
-Fig.~\ref{fig:block} shows the datapath. Because the FPGA contains no
-memristive devices, the SNG is a behavioral emulation: it reproduces the
-voltage-to-probability encoding of the stochastic switching model of Naous
-et al.~\cite{memristor_stochasticity}, while a pseudorandom source supplies
-the randomness that a physical device would provide intrinsically.
+\subsection{Platform and Overview}
+The system was written in SystemVerilog and implemented with Vivado on a
+Digilent Nexys~4~DDR board (Artix-7 XC7A100T), clocked by its 100~MHz
+oscillator. The proposal targeted a Basys~3; the Nexys~4~DDR uses the same
+FPGA family. Fig.~\ref{fig:block} shows the datapath. Because the FPGA
+contains no memristors, each SNG is a behavioral emulation: a lookup table
+(LUT) reproduces a device's voltage-to-probability mapping, and a linear
+feedback shift register (LFSR) supplies the randomness a physical device would
+provide intrinsically.
 
+Table~\ref{tab:modules} lists the RTL modules. The three SNGs and the
+arithmetic are used by two top-level designs: a host-controlled experiment
+that produced every measurement in Section~\ref{sec:results}, and a
+stand-alone board demonstration controlled with switches and buttons. All
+logic runs on the one 100~MHz clock with a synchronous, active-high reset.
+
+\begin{table}[t]
+  \caption{RTL Modules}
+  \label{tab:modules}
+  \centering
+  \begin{tabular}{@{}ll@{}}
+    \hline
+    Module & Function \\
+    \hline
+    \texttt{lfsr\_shuffle}   & 16-bit LFSR and fixed bit permutation \\
+    \texttt{sng\_lut}        & $2048\times16$ threshold table in block RAM \\
+    \texttt{sng\_comparator} & Outputs 1 when $R \le T$ \\
+    \texttt{sng}             & One SNG: LUT, LFSR, and comparator \\
+    \texttt{sng\_controller} & Control FSM and ones counters \\
+    \texttt{sng\_experiment} & Controller, three SNGs, AND, and MUX \\
+    \texttt{uart}            & 115,200-baud serial receiver and transmitter \\
+    \texttt{experiment\_top} & Host-controlled experiment top level \\
+    \texttt{nexys4ddr\_top}  & Stand-alone board demonstration top level \\
+    \texttt{seven\_seg}      & Eight-digit hexadecimal display driver \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{block_diagram.png}
+  \caption{Datapath. Each SNG's voltage code indexes its own $P_{switch}$
+    LUT. The latched threshold $T$ is compared with a permuted ($\pi$) LFSR
+    value $R$. The streams drive the AND multiplier and MUX adder, and ones
+    are counted over $L$ cycles and reported to the host over UART.}
+  \label{fig:block}
+\end{figure}
+
+\subsection{Switching Model}
 The probability that a write pulse of amplitude $V$ and width $\Delta t$
 switches the memristor is
 \begin{equation}
@@ -263,143 +331,534 @@ switches the memristor is
   \tau(V) = \tau_0\, e^{-V/V_0},
   \label{eq:pswitch}
 \end{equation}
-with variables defined in the Appendix. We use the fitted values
+with variables defined in Appendix~A. We used the fitted values
 $\tau_0 \approx 2.69\times10^{5}$~s and $V_0 \approx 0.163$~V
 from~\cite{memristor_stochasticity} and a pulse width of $\Delta t = 1$~ms.
-Each clock cycle emulates one write pulse followed by an ideal reset, so
-successive output bits are independent.
+Each clock cycle emulates one write pulse followed by an ideal reset.
 
-Each SNG pairs a 16-bit LFSR with its own lookup table (LUT) and a
-comparator. Every LUT has 2048 entries, one per voltage code, and entry $k$
-stores the 16-bit threshold
-$T_k = \mathrm{round}\big(P_{switch}(V_k)\,(2^{16}-1)\big)$. At the start of
-a run, the SNG's voltage code selects its threshold, and each cycle the SNG
-outputs a 1 when the LFSR value is less than or equal to that threshold, so
-the fraction of 1s in the stream approximates $P_{switch}(V_k)$. Each LUT is
-generated from slightly perturbed device parameters, emulating
-device-to-device variation. The LUTs are generated by a Python script and loaded 
-into block RAM at synthesis using \texttt{\$readmemh}; all three together occupy 
-96~Kbit of the Basys~3's 1.8~Mbit of block RAM.
-
-With $\Delta t = 1$~ms and a margin for device variation, the 2048 codes span
-approximately 1.4~V to 4.0~V, a resolution of about 1.28~mV per code. This
-range extends beyond the 2.6--3.6~V measurements used to fit the model, so
-switching probabilities near either end of the range are
+A Python script evaluates~\eqref{eq:pswitch} at 2048 voltage codes spaced
+evenly from 1.4 to 4.0~V (1.27~mV per code). It computes $1 - e^{-x}$ with
+\texttt{expm1} so small probabilities keep their precision, checks that every
+probability is finite, between 0 and 1, and nondecreasing in voltage, and
+stores
+\begin{equation}
+  T_k = \mathrm{round}\big(P_{switch}(V_k)\,(2^{16}-1)\big)
+  \label{eq:threshold}
+\end{equation}
+as four hexadecimal digits per line, one \texttt{.mem} file per device. The
+three devices use slightly perturbed parameters (Table~\ref{tab:devices}) to
+emulate device-to-device variation. The range extends beyond the 2.6--3.6~V
+measurements used to fit the model, so probabilities near either end are
 extrapolated~\cite{memristor_stochasticity}.
 
-The design contains three SNGs. Two produce the operand streams $a$ and $b$,
-and the third produces the adder's select stream $s$, using the entry of its
-own LUT closest to 0.5. Each LFSR uses a distinct feedback polynomial and
-seed so that the three streams are independent, and its period of 65,535 cycles is longer than the longest
-bitstream. Multiplication is a single AND gate and scaled addition a 2:1
-multiplexer, both implemented directly in FPGA logic.
-
-Counters accumulate the 1s on each SNG stream and on both arithmetic outputs
-over $L$ cycles, with $L$ ranging from $2^{4}$ to $2^{15}$, and return the
-counts over UART to a Python host script. The host computes each SNG's
-encoding accuracy by comparing its measured fraction of 1s with
-$P_{switch}(V_k)$, and the arithmetic error by comparing the AND and MUX
-outputs with the exact product and scaled sum. 
-Voltage codes are chosen from each device's own LUT, so the measured error 
-reflects the stochastic computation rather than device variation.
-
-A control finite-state machine (FSM) coordinates each run in five states.
-In IDLE, it waits for a start byte from the host. In RECEIVE, it collects a
-fixed 14-byte packet containing the three voltage codes, three LFSR seeds,
-and the bitstream length $L$, and stores them in configuration registers;
-a timeout returns it to IDLE if the packet is incomplete. In LOAD, each SNG
-reads its threshold from its LUT, the LFSRs are loaded with their seeds,
-and the counters are cleared. In RUN, the SNGs, arithmetic gates, and
-counters operate for $L$ clock cycles. In REPORT, the five 16-bit counts
-are returned to the host as 10 bytes, and the FSM returns to IDLE. A run
-takes about 2.5~ms, dominated by UART transfer time, so sweeping all 2048
-voltage codes at one bitstream length takes about 5~s.
-
-\begin{figure}[h]
+\begin{table}[t]
+  \caption{Emulated Device Parameters}
+  \label{tab:devices}
   \centering
-  \includegraphics[width=\columnwidth]{block_diagram.png}
-  \caption{Datapath. Each SNG's voltage code indexes that SNG's own
-    $P_{switch}$ LUT, generated from perturbed device parameters. 
-    The returned thresholds are latched and compared with
-    independent LFSRs to produce stochastic streams, which drive the AND
-    multiplier and MUX adder. Ones are counted over $L$ cycles and reported
-    to the host over UART. The Pi blocks represent the LFSRs' bit shuffles, and the T
-    blocks represent the LUTs' results.}
-  \label{fig:block}
-\end{figure}
+  \begin{tabular}{lccc}
+    \hline
+    SNG & $\tau_0$ (s) & $V_0$ (V) & $V$ at $P_{switch}=0.5$ \\
+    \hline
+    A (operand) & $2.69\times10^5$ & 0.1630 & 3.10~V \\
+    B (operand) & $2.74\times10^5$ & 0.1614 & 3.08~V \\
+    S (select)  & $2.64\times10^5$ & 0.1646 & 3.13~V \\
+    \hline
+  \end{tabular}
+\end{table}
 
-\begin{figure}[h]
+\subsection{Lookup Tables}
+Each table (\texttt{sng\_lut}) is a $2048\times16$ array filled from its
+\texttt{.mem} file by \texttt{\$readmemh} at elaboration, which Vivado turns
+into the initial contents of a block RAM. Nothing writes the array, so it
+behaves as a ROM. The read is registered and happens only while a load
+signal is high. The output register therefore keeps $T$ for the whole run,
+even if the code input changes, and serves as the latched threshold without
+a separate register. Each table uses 32~Kbit, and the three use 96~Kbit of
+the FPGA's 4.86~Mbit of block RAM.
+
+\subsection{Random Source}
+Each SNG's random source (\texttt{lfsr\_shuffle}) is a 16-bit Fibonacci LFSR.
+Each step ANDs the state with a tap mask, XORs the result down to one
+feedback bit, shifts the state left, and inserts the feedback bit at bit 0.
+With maximal-length taps (Table~\ref{tab:lfsr}), the LFSR visits all 65,535
+nonzero states once per period. A seed of 0, which would lock the register at
+0, is loaded as 1. Reset takes priority over a load, and a load over a step.
+
+Consecutive Fibonacci states are shifted copies of each other, so the LFSR
+state passes through a fixed bit permutation $\pi$ before the comparator.
+$\pi$ is a parameter of sixteen hexadecimal digits, one per output bit, each
+naming the state bit that drives it. It is a constant, so it synthesizes to
+wiring with no logic. A function evaluated at elaboration marks each bit index
+the permutation uses and stops the build if any index is repeated or missing,
+so an invalid permutation cannot silently bias $R$. A permutation only
+reorders bits, so the output $R$ also covers 1 to 65,535 once per period.
+
+Each SNG uses its own polynomial, permutation, and seed
+(Table~\ref{tab:lfsr}), since LFSRs that share a polynomial produce shifted
+copies of one sequence~\cite{LFSR_seeding}.
+
+\begin{table}[t]
+  \caption{LFSR Settings}
+  \label{tab:lfsr}
+  \centering
+  \begin{tabular}{@{}lll@{}}
+    \hline
+    SNG & Feedback polynomial & Permutation $\pi$ ($r_{15} \ldots r_0$) \\
+    \hline
+    A & $x^{16} + x^{14} + x^{13} + x^{11} + 1$ & \texttt{02A8D31679CE4F5B} \\
+    B & $x^{16} + x^{15} + x^{13} + x^{4} + 1$  & \texttt{B649A32017F5DEC8} \\
+    S & $x^{16} + x^{5} + x^{3} + x^{2} + 1$    & \texttt{809EB7DFC3A16524} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Stochastic Number Generator}
+The SNG module (\texttt{sng}) connects the three parts. Its load input is
+both the LUT's read enable and the LFSR's seed load, so $T$ is latched and
+the LFSR seeded on the same clock edge, and its enable input steps the LFSR
+once per stream bit. The comparator (\texttt{sng\_comparator}) is an
+unsigned, combinational $R \le T$. Its output is valid in the cycle after a
+load, so the first counted bit uses the seeded state. Because $R$ is uniform
+over 1 to 65,535, each bit is 1 with probability $T/65{,}535$, and one full
+period contains exactly $T$ ones.
+
+Multiplication is a single AND gate on $a$ and $b$. Scaled addition is a 2:1
+MUX that passes $b$ when $s$ is 1 and $a$ otherwise. S uses the entry of its
+own LUT closest to 0.5, code 1363 ($P = 0.4987$). The 0.0013 offset from 0.5
+biases the adder by at most $0.0013\,|p_A - p_B|$.
+
+\subsection{Control FSM}
+The control FSM (\texttt{sng\_controller}, Fig.~\ref{fig:fsm}) runs one
+experiment per request. It works on whole bytes; the UART handles the serial
+bits.
+\begin{itemize}
+  \item \textit{IDLE} waits for the start byte \texttt{0xA5}.
+  \item \textit{RECEIVE} stores the next 14 bytes (Table~\ref{tab:packet}) in
+    a 112-bit configuration register. A counter measures the time since the
+    last byte, and a 10~ms gap returns the FSM to IDLE, discarding a partial
+    request.
+  \item \textit{LOAD} pulses the SNGs' load input for one cycle, clears the
+    five 16-bit ones counters, and loads a down-counter with $L$. A request
+    with $L = 0$ goes straight to REPORT.
+  \item \textit{RUN} holds the SNGs' enable high. Each cycle the counters add
+    the current five bits, the LFSRs step, and the down-counter decrements,
+    so exactly $L$ bits are counted, for $1 \le L \le 65{,}535$.
+  \item \textit{REPORT} presents the counts one byte at a time, holding each
+    byte until the transmitter accepts it, then returns to IDLE.
+\end{itemize}
+Bytes that arrive outside IDLE and RECEIVE are ignored, so the host waits for
+each reply before sending the next request. The \texttt{sng\_experiment}
+module connects the controller to the three SNGs and the arithmetic.
+
+\begin{figure}[t]
     \centering
     \includegraphics[width=\columnwidth]{fsm_diagram.png}
-    \caption{Block diagram of the FSM controller. Each run receives a 14-byte configuration packet,
-    loads thresholds and seeds, runs the SNGs for $L$ cycles, and returns
-    the five counts. An incomplete packet times out back to IDLE.}
+    \caption{Control FSM. Each run receives a 14-byte configuration packet,
+    loads thresholds and seeds, runs the SNGs for $L$ cycles, and returns the
+    five counts. An incomplete packet times out back to IDLE.}
     \label{fig:fsm}
 \end{figure}
 
-\subsection{Image Processing Case Study}
-As a stretch goal, the arithmetic unit will be applied to grayscale images.
-Rather than storing images on the FPGA, the host will stream them over the
-same UART link one pixel at a time: it converts each 8-bit intensity to a
-voltage code, the FPGA runs the stochastic operation for $L$ cycles, and the
-returned count becomes the output pixel. Scaled addition blends two images,
-and multiplication applies a mask or brightness scale. At 115,200~baud, a
-$128\times128$ image takes on the order of ten seconds per pass, which is
-acceptable for an offline study. Repeating each operation at increasing $L$
-demonstrates progressive precision, with output quality measured by Peak Signal-to-Noise
-Ratio (PSNR)
-against a floating-point reference.
+\begin{table}[t]
+  \caption{Host Packet Format (16-bit Little-Endian Words)}
+  \label{tab:packet}
+  \centering
+  \begin{tabular}{@{}cll@{}}
+    \hline
+    Word & Request (15 bytes) & Response (10 bytes) \\
+    \hline
+    --- & Start byte \texttt{0xA5}       & --- \\
+    1   & Code A (low 11 bits used)      & Count of $a$ \\
+    2   & Code B                         & Count of $b$ \\
+    3   & Code S                         & Count of $s$ \\
+    4   & Seed A                         & Count of $a\cdot b$ \\
+    5   & Seed B                         & Count of MUX \\
+    6   & Seed S                         & --- \\
+    7   & Length $L$                     & --- \\
+    \hline
+  \end{tabular}
+\end{table}
 
-\newpage
-\section{Timeline}
+\subsection{Serial Link and Experiment Top Level}
+A UART (\texttt{uart}) connects the controller to the board's USB-UART bridge
+at 115,200 baud with 8 data bits, no parity, and 1 stop bit. One bit lasts
+868 clock cycles, 0.006\% faster than nominal.
 \begin{itemize}
-  \item \textbf{Week 4:} Python switching model, LUT generation, start on  LFSR 
-      and SNG RTL.
-  \item \textbf{Week 5:} Complete week 4 work, control FSM, and UART RTL;
-        verify in simulation against the Python model.
-  \item \textbf{Week 6:} Synthesize for the Basys~3; complete host script
-        and test it against a Python emulation of the FPGA. Begin board
-        bring-up if hardware is delivered.
-  \item \textbf{Week 7:} Board bring-up; confirm hardware counts match
-        simulation; run encoding-accuracy and arithmetic-error sweeps.
-  \item \textbf{Week 8:} Analysis and figures; image case study if on
-        schedule.
-    \item \textbf{Week 9:} Cleanup \& polishing.
-    \item \textbf{Week 10:} Final Report.
+  \item The \textit{receiver} passes its input through two flip-flops to
+    avoid metastability. After a falling edge, it waits half a bit to reach
+    the middle of the start bit and gives up if the line has returned high,
+    which rejects glitches. It then samples each data bit at its midpoint. A
+    byte with a low stop bit is dropped; a good byte produces a one-cycle
+    valid pulse.
+  \item The \textit{transmitter} shifts out a 10-bit frame: a start bit,
+    8 data bits starting with the LSB, and a stop bit. Its ready output is
+    high only when idle, and the controller moves to the next byte on the
+    clock edge where its byte is valid and the transmitter ready.
 \end{itemize}
+The experiment top level (\texttt{experiment\_top}) adds a two-flip-flop
+reset synchronizer. Its register starts at 0 when the FPGA is configured,
+which also provides a power-on reset. It drives the seven-segment anodes high
+to keep the unused display dark. Each run moves 25 bytes, at least 2.2~ms of
+serial time.
+
+\subsection{Board Demonstration}
+The second top level (\texttt{nexys4ddr\_top}) runs the three SNGs and gates
+without a PC, using the controls in Table~\ref{tab:controls}.
+Fig.~\ref{fig:board} shows it running.
+\begin{itemize}
+  \item \textit{Inputs:} every switch and button passes through a
+    two-flip-flop synchronizer. A button held down reloads its SNG every
+    cycle, which freezes that stream until release. The first cycle after
+    reset loads all three SNGs, so each starts from its own seed.
+  \item \textit{Speed:} a counter produces a one-cycle tick every
+    $25\times10^6$ clocks. The LFSRs step on every clock in fast mode and on
+    each tick in slow mode, 4 bits per second, slow enough to follow
+    individual bits on the LEDs.
+  \item \textit{Counting:} a shared bit counter and five ones counters run
+    over 65,535-bit windows, one LFSR period. At the end of each window, the
+    counts are saved for display and the counters restart. Any load clears
+    them.
+  \item \textit{Expected values:} for $a$, $b$, and $s$, the expected count
+    is $T$. For $a\cdot b$ and the MUX, the hardware computes
+    $T_A T_B/2^{16}$ and $\big((65{,}535 - T_S)T_A + T_S T_B\big)/2^{16}$.
+    Dividing by $2^{16}$ instead of 65,535 is off by at most a couple of
+    counts. The products are registered, since thresholds change only on a
+    load.
+  \item \textit{Display:} the left four digits show the selected stream's
+    expected count and the right four its measured count, in hexadecimal.
+    Fast mode shows the last full window; slow mode shows a running count
+    since the last load. The digits share segment lines, so the driver
+    (\texttt{seven\_seg}) lights one at a time for 1.3~ms each, refreshing
+    the display at about 95~Hz.
+\end{itemize}
+Because a window is one LFSR period, the two halves match exactly for $a$,
+$b$, and $s$. For $a\cdot b$ and the MUX, their difference is the stochastic
+computation error.
+
+\begin{table}[t]
+  \caption{Board Demonstration Controls}
+  \label{tab:controls}
+  \centering
+  \begin{tabular}{@{}ll@{}}
+    \hline
+    Control & Function \\
+    \hline
+    SW10--SW0        & 11-bit voltage code \\
+    BTNL, BTNR, BTNC & Load the code into A, B, or both \\
+    CPU\_RESET       & Reset: A and B load the code, S loads 1363 \\
+    SW13--SW11       & Display $a$, $b$, $s$, $a\cdot b$, or MUX \\
+    SW14             & Slow (4 bits/s) or fast (100 Mbit/s) \\
+    SW15             & Run or pause \\
+    LD0--LD4         & Live $a$, $b$, $s$, $a\cdot b$, and MUX bits \\
+    Display          & Expected and measured ones per 65,535 bits \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/board_demo.jpg}
+  \caption{The board demonstration on the Nexys~4~DDR. The left four digits
+    show the selected stream's expected ones per 65,535 bits and the right
+    four its measured count, in hexadecimal. LEDs LD0--LD4 show the live
+    $a$, $b$, $s$, $a\cdot b$, and MUX bits.}
+  \label{fig:board}
+\end{figure}
+
+\subsection{Build Flow}
+The board demonstration is built from a Vivado project, and the experiment
+top level from a Tcl script that creates a fresh project and builds the
+bitstream in batch mode. Both add the three \texttt{.mem} files as memory
+initialization sources so \texttt{\$readmemh} finds them by name. Pin
+constraints follow Digilent's master constraint file. The buttons, switches,
+reset, and UART input are excluded from timing analysis because each passes
+through a synchronizer.
+
+\subsection{Host Software and Experiments}
+A Python host script runs the experiments over the serial port. It packs
+each request, waits for the 10-byte reply, and on a timeout waits out the
+controller's 10~ms receive timeout before retrying. The script also contains
+a bit-exact software model of \texttt{sng\_experiment}. The model computes
+each LFSR's full period once, so a seed only selects a starting point. It
+reproduces the reference counts in the controller's testbench, and it checked
+every hardware reply. Each run used fresh random nonzero seeds and was saved
+as one row of a CSV file, from which a second script computes the metrics
+and figures.
+
+\textit{Encoding accuracy:} every voltage code was run on all three SNGs at
+$L = 2^4, 2^5, \ldots, 2^{15}$ and at the full period, 65,535 (26,624 runs).
+For device $d$ and code $k$, with measured count $C$, the encoding error is
+\begin{equation}
+  e = C/L - P_{switch,d}(V_k).
+  \label{eq:enc}
+\end{equation}
+Statistics are taken over the codes with $0.01 \le P_{switch} \le 0.99$,
+about 790 per device. Codes pinned near 0 or 1 have almost no error and
+would dilute the average.
+
+\textit{Arithmetic error:} 256 operand pairs were drawn uniformly on
+$[0,1]$, and each operand used the code in its own device's LUT closest to
+the target. The same pairs were run at every $L$ (3,328 runs). With
+$p = T/65{,}535$, the probability each SNG actually encodes, the errors are
+measured against the exact results:
+\begin{equation}
+  e_\times = \frac{C_{AND}}{L} - p_A p_B, \qquad
+  e_+ = \frac{C_{MUX}}{L} - \frac{p_A + p_B}{2}.
+  \label{eq:arith}
+\end{equation}
+Because operands come from each device's own LUT, this error reflects the
+stochastic computation rather than device variation.
+
+As a reference, an ideal random bitstream with probability $p$ has RMS error
+$\sqrt{p(1-p)/L}$. The adder's reference also includes the bias from S.
+
+\subsection{Image Processing Case Study}
+The image study used the same controller, SNGs, and UART protocol, with its
+own top level and host script. For each bitstream length, the host:
+\begin{enumerate}
+  \item converts the image to 8-bit grayscale and maps each pixel to the
+    A code whose threshold is closest to $\mathrm{pixel}/255$;
+  \item maps the gain (0.35) to the closest B code for brightness scaling,
+    or a second image's pixels to B codes for blending, with S at code 1363;
+  \item sends one request per pixel with fixed seeds, so runs at different
+    $L$ use prefixes of the same streams;
+  \item rebuilds each output pixel as $255\,C/L$ from the AND count
+    (brightness) or the MUX count (blending); and
+  \item computes the PSNR against a floating-point reference (Appendix~A) and
+    saves the output image and raw counts.
+\end{enumerate}
+Since each pixel is a separate request, the study used a $32\times32$
+grayscale ramp instead of the proposed $128\times128$ images. An earlier
+stand-alone version, with its own LFSRs and a fixed $L$ of 65,535, first
+established the image path.
+
+\subsection{Verification}
+Each module was verified in simulation before integration
+(Table~\ref{tab:verif}), in Verilator and, for the comparator, also in Questa.
+On hardware, the bit-exact model check described above covered every
+measurement run.
+
+\begin{table}[t]
+  \caption{Verification Summary}
+  \label{tab:verif}
+  \centering
+  \begin{tabular}{@{}p{0.24\columnwidth}p{0.70\columnwidth}@{}}
+    \hline
+    Test & Checks \\
+    \hline
+    Comparator & Boundary cases; all 65,535 values of $R$ with $T = 32{,}768$
+                 give exactly 32,768 ones. \\
+    SNG        & For all three SNGs and seven codes, the count over one period
+                 equals $T$; reloading a code and seed repeats the stream;
+                 the LFSR holds while disabled. \\
+    Board top  & Display decoded from the segment pins: $a$, $b$, $s$ exact
+                 over a window, $a\cdot b$ and MUX within 1\%; LED gate logic
+                 checked every cycle. \\
+    Controller & Packets at the byte level: timeout recovery, one LOAD and
+                 exactly $L$ RUN cycles, all five counts for
+                 $L = 0, 1, 19, 65{,}535$. \\
+    Hardware   & All 29,952 sweep runs match the software model bit for bit. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Implementation and Hardware Agreement}
+Table~\ref{tab:util} gives the placed resource use of the experiment design
+(\texttt{experiment\_top}) in Vivado 2024.2. The whole design, with three
+SNGs, the arithmetic, the controller, and the UART, uses under 0.5\% of the
+FPGA's logic. The only block RAM is the three LUTs, one 36~Kbit tile each,
+and no DSP slices are used.
+
+The design met timing at 100~MHz with 1.50~ns of setup slack and 0.08~ns of
+hold slack, suggesting a maximum clock of roughly 117~MHz. The critical path
+starts at SNG~S's LUT output, passes through its comparator and the MUX, and
+ends at the MUX's ones counter: nine logic levels, six of them carry-chain
+stages.
+
+All 29,952 runs from the encoding and arithmetic sweeps matched the software
+model bit for bit. The hardware therefore implements the intended datapath
+exactly, and each result is a deterministic function of the codes and seeds.
+
+\begin{table}[t]
+  \caption{Resource Use of the Experiment Design (XC7A100T)}
+  \label{tab:util}
+  \centering
+  \begin{tabular}{@{}lrrr@{}}
+    \hline
+    Resource & Used & Available & Utilization \\
+    \hline
+    Slice LUTs                 & 269 & 63,400  & 0.42\% \\
+    Slice registers            & 333 & 126,800 & 0.26\% \\
+    Block RAM tiles (36~Kbit)  & 3   & 135     & 2.22\% \\
+    DSP slices                 & 0   & 240     & 0\% \\
+    I/O pins                   & 12  & 210     & 5.71\% \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Encoding Accuracy}
+Fig.~\ref{fig:transfer} shows the measured fraction of ones at $L = 256$
+against each device's switching curve. The measurements follow their curves,
+and the curves are offset from one another: code 1342 (3.10~V) encodes 0.50
+on A, 0.56 on B, and 0.44 on S, which is the emulated device variation. The
+probability rises from 0.01 to 0.99 over about 1.0~V (about 790 codes). The
+largest step between adjacent codes is 0.0029, so in its steepest region the
+voltage code resolves about 345 levels, or 8.4 bits.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/encoding_transfer.pdf}
+  \caption{Measured fraction of ones at $L = 256$ (dots) against each
+    device's $P_{switch}(V)$ (lines).}
+  \label{fig:transfer}
+\end{figure}
+
+Table~\ref{tab:enc} and Fig.~\ref{fig:encerr} give the RMS encoding error.
+It roughly halves each time $L$ quadruples, as the proposal predicted. Over
+a full period, every value of $R$ appears once, so the count equals $T$
+exactly and only the LUT rounding remains: $4.4\times10^{-6}$ RMS, with a
+maximum of $7.6\times10^{-6}$, which is the $0.5/65{,}535$ bound.
+
+For $L \le 4096$ the error is 1.2 to 1.5 times the ideal. To find the cause,
+the software model fed SNG~A its LFSR values in a random order instead of
+in sequence. The excess disappeared, to $1.00\times$ the ideal for $L$ from 16
+to 4096. The excess therefore comes from correlation between consecutive LFSR
+states, which share 15 of their 16 bits shifted by one position, rather
+than from the distribution of values. At $L = 2^{15}$, the stream covers half
+the period, and the error falls to the ideal value.
+
+\begin{table}[t]
+  \caption{RMS Encoding Error ($\times10^{-3}$)}
+  \label{tab:enc}
+  \centering
+  \begin{tabular}{rcccc}
+    \hline
+    $L$ & SNG A & SNG B & SNG S & Ideal \\
+    \hline
+    16     & 104    & 103    & 109    & 83.4 \\
+    64     & 58.2   & 62.2   & 58.9   & 41.7 \\
+    256    & 28.8   & 28.8   & 30.0   & 20.8 \\
+    1024   & 14.5   & 15.0   & 15.4   & 10.4 \\
+    4096   & 7.04   & 7.51   & 6.94   & 5.21 \\
+    16384  & 3.06   & 3.12   & 3.27   & 2.61 \\
+    32768  & 1.77   & 1.80   & 1.83   & 1.84 \\
+    65535  & 0.0044 & 0.0045 & 0.0044 & 1.30 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/encoding_error.pdf}
+  \caption{RMS encoding error against bitstream length, over codes with
+    $0.01 \le P_{switch} \le 0.99$. The full-period point is in
+    Table~\ref{tab:enc}.}
+  \label{fig:encerr}
+\end{figure}
+
+\subsection{Arithmetic Error}
+Table~\ref{tab:arith} and Fig.~\ref{fig:arith} give the RMS error of the
+multiplier and adder. Both follow the $1/\sqrt{L}$ trend at 1.1 to 1.4 times
+the ideal, for the same reason as the encoding error. The mean error is below
+0.003 for $L \ge 64$, so neither gate is biased, and the error is almost
+entirely random spread. Over a full period, A and B each encode exactly, but
+the products and sums still differ from the exact results by
+$6.7\times10^{-4}$ and $1.2\times10^{-3}$ RMS, because the three LFSR
+sequences do not pair up perfectly. These residuals are below the ideal
+values, since the operand streams themselves carry no error.
+
+\begin{table}[t]
+  \caption{RMS Arithmetic Error ($\times10^{-3}$)}
+  \label{tab:arith}
+  \centering
+  \begin{tabular}{rcccc}
+    \hline
+    & \multicolumn{2}{c}{Multiply (AND)} & \multicolumn{2}{c}{Scaled add (MUX)} \\
+    $L$ & Measured & Ideal & Measured & Ideal \\
+    \hline
+    16     & 109   & 90.6 & 133  & 114  \\
+    64     & 62.1  & 45.3 & 69.8 & 57.0 \\
+    256    & 29.0  & 22.6 & 34.0 & 28.5 \\
+    1024   & 16.0  & 11.3 & 16.2 & 14.3 \\
+    4096   & 7.16  & 5.66 & 7.87 & 7.15 \\
+    16384  & 3.29  & 2.83 & 3.92 & 3.60 \\
+    32768  & 2.09  & 2.00 & 2.51 & 2.57 \\
+    65535  & 0.666 & 1.42 & 1.23 & 1.85 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/arithmetic_error.pdf}
+  \caption{RMS arithmetic error against bitstream length over 256 random
+    operand pairs. Dashed lines show an ideal random bitstream.}
+  \label{fig:arith}
+\end{figure}
+
+\subsection{Image Processing Case Study}
+Fig.~\ref{fig:image} shows the brightness study from the FPGA. PSNR rose from
+27.2~dB at $L = 256$ to 33.5~dB at 1024 and 48.3~dB at 4096. A $1/\sqrt{L}$
+error predicts about 6~dB per fourfold increase in $L$. The larger gain at
+4096 likely reflects the fixed seeds: the ramp has only 32 distinct values, all
+using the same streams, so each PSNR rests on few independent errors. Each
+$32\times32$ pass took 16.4~s, about 16~ms per pixel, well above the 2.2~ms
+serial transfer, so the per-request round trip through the USB-UART bridge
+dominated. At that rate, a $128\times128$ pass would take about 4.4 minutes,
+not the 10~s estimated in the proposal. Blending was implemented, but no
+hardware blending run was recorded.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/image_brightness.pdf}
+  \caption{Brightness scaling by 0.35 on the FPGA: input ramp, exact result,
+    and hardware outputs with PSNR at three bitstream lengths.}
+  \label{fig:image}
+\end{figure}
 
 \section{Conclusion}
-Stochastic computing reduces arithmetic to single logic gates, but the
-stochastic number generators (SNGs) that feed those gates dominate the cost
-of stochastic systems. This project proposes an SNG built on the
-voltage-dependent switching probability of memristors, using the stochastic
-switching model of Naous et al.~\cite{memristor_stochasticity} so that the
-applied voltage directly sets the value a bitstream encodes. The SNG will be
-emulated in SystemVerilog on a Basys~3 FPGA, with a separate lookup table
-for each device to model device-to-device variation and an LFSR standing in
-for the device's intrinsic randomness. Three such SNGs will drive an
-AND-gate multiplier and a MUX-based scaled adder, and a control FSM will run
-each experiment and report results to a host computer over UART.
+We built and measured an FPGA emulation of a memristor-based SNG, in which a
+voltage code selects a switching probability from each device's own lookup
+table. Three SNGs drove an AND multiplier and a MUX scaled adder, controlled
+by a host PC over UART, and every hardware result matched a bit-exact
+software model. Encoding and arithmetic errors fell as $1/\sqrt{L}$, from
+about 0.1 at $L = 16$ to about 0.002 at $L = 2^{15}$, and over a full LFSR
+period the encoding error was limited only by LUT rounding. Errors were up to 1.5
+times those of an ideal random bitstream because consecutive LFSR states are
+correlated. Stepping each LFSR several times per bit, or using low-discrepancy
+sequences~\cite{low_discrepancy}, could close that gap. An image brightness
+case study showed output quality improving with bitstream length.
 
-The design will be evaluated on two measures: how accurately each SNG
-reproduces its device's switching probability, and the error of the
-multiplier and adder as a function of bitstream length. We expect both
-errors to fall roughly as $1/\sqrt{L}$, halving with each fourfold increase
-in bitstream length. Because the FPGA emulates memristors rather than
-containing them, this work does not measure hardware savings; instead, it
-tests whether voltage-controlled switching probability can serve as an
-accurate encoding for stochastic arithmetic, a prerequisite for building
-such SNGs from physical devices. If time permits, an image processing case
-study will demonstrate progressive precision, with output quality improving
-as bitstream length increases.
+Because the FPGA emulates memristors rather than containing them, this work
+does not measure hardware savings. It shows that voltage-controlled
+switching probability can serve as an accurate encoding for stochastic
+arithmetic, a prerequisite for building such SNGs from physical devices.
+
+\section*{Individual Contributions}
+\textit{Tanner Robison:} LFSR and bit permutation, LUT and SNG modules and
+their testbench, the Nexys~4~DDR board demonstration (top level,
+seven-segment driver, constraints, and Vivado project), the UART top level
+for the experiments, and the host sweep, software model, metrics, and
+figures.
+
+\textit{Ivan Flores Suares:} stochastic comparator and its testbench, the
+control FSM, the experiment module connecting it to the SNGs and arithmetic,
+and its integration testbench.
+
+\textit{Ren Cadua:} Python switching model and LUT generation, the
+stand-alone image demonstration, and the integrated image processing study
+with PSNR measurement.
 
 \section*{Acknowledgment}
-The authors declare that generative AI was used for proofreading and editing 
-assistance in the preparation of this manuscript. Figures 1 and 2 use AI-generated
-illustrations. Some AI-generated content was included in the Proposed Design \& Methodology
-section to aid in more detailed project planning and content comprehension.
+Generative AI tools (ChatGPT and Claude) assisted with RTL, testbench, and
+host software development and with drafting and editing this manuscript.
+Figures 1 and 2 use AI-generated
+illustrations.
 
-\appendix
+\section*{Appendix A: Definitions}
 \textbf{Switching Model Variables}
 
 Equation~\eqref{eq:pswitch}:
@@ -438,4 +897,43 @@ $K(i,j)$ -- Pixel value produced by the stochastic hardware.
 
 \bibliographystyle{plain}
 \bibliography{citations}
+
+%% ---- Appendix B: source listings, single column after the references ----
+\clearpage
+\onecolumn
+\section*{Appendix B: SystemVerilog Source Code}
+This appendix lists every SystemVerilog file in the project, read directly
+from the repository. The image study's folder also contains copies of
+\texttt{lfsr\_shuffle.sv}, \texttt{sng\_lut.sv}, \texttt{sng\_comparator.sv},
+\texttt{sng.sv}, \texttt{sng\_controller.sv}, \texttt{sng\_experiment.sv},
+and \texttt{demo\_uart.sv}. They are identical to the files listed here, so
+they are not repeated.
+
+\subsection*{B.1 Stochastic Number Generator}
+\lstinputlisting[caption={16-bit LFSR and bit permutation: \texttt{sv\_code/lfsr\_shuffle.sv}}]{../sv_code/lfsr_shuffle.sv}
+\lstinputlisting[caption={Threshold lookup table: \texttt{sv\_code/sng\_lut.sv}}]{../sv_code/sng_lut.sv}
+\lstinputlisting[caption={Comparator: \texttt{sv\_code/sng\_comparator.sv}}]{../sv_code/sng_comparator.sv}
+\lstinputlisting[caption={Stochastic number generator: \texttt{sv\_code/sng.sv}}]{../sv_code/sng.sv}
+
+\subsection*{B.2 Host-Controlled Experiment}
+\lstinputlisting[caption={Control FSM: \texttt{sv\_code/sng\_controller.sv}}]{../sv_code/sng_controller.sv}
+\lstinputlisting[caption={Controller, SNGs, and arithmetic: \texttt{sv\_code/sng\_experiment.sv}}]{../sv_code/sng_experiment.sv}
+\lstinputlisting[caption={UART: \texttt{sv\_code/uart.sv}}]{../sv_code/uart.sv}
+\lstinputlisting[caption={Experiment top level: \texttt{sv\_code/experiment\_top.sv}}]{../sv_code/experiment_top.sv}
+
+\subsection*{B.3 Board Demonstration}
+\lstinputlisting[caption={Board demonstration top level: \texttt{sv\_code/nexys4ddr\_top.sv}}]{../sv_code/nexys4ddr_top.sv}
+\lstinputlisting[caption={Seven-segment display driver: \texttt{sv\_code/seven\_seg.sv}}]{../sv_code/seven_seg.sv}
+
+\subsection*{B.4 Image Processing}
+\lstinputlisting[caption={Image study top level: \texttt{sng\_project\_images/nexys4ddr\_image\_top.sv}}]{../sng_project_images/nexys4ddr_image_top.sv}
+\lstinputlisting[caption={Image UART: \texttt{sng\_image\_demo/demo\_uart.sv}}]{../sng_image_demo/demo_uart.sv}
+\lstinputlisting[caption={Stand-alone image demonstration top level: \texttt{sng\_image\_demo/image\_top.sv}}]{../sng_image_demo/image_top.sv}
+
+\subsection*{B.5 Testbenches}
+\lstinputlisting[caption={Comparator testbench: \texttt{sv\_code/tb\_sng\_comparator.sv}}]{../sv_code/tb_sng_comparator.sv}
+\lstinputlisting[caption={SNG testbench: \texttt{sv\_code/tb\_sng.sv}}]{../sv_code/tb_sng.sv}
+\lstinputlisting[caption={Board demonstration testbench: \texttt{sv\_code/tb\_nexys4ddr\_top.sv}}]{../sv_code/tb_nexys4ddr_top.sv}
+\lstinputlisting[caption={Controller integration testbench: \texttt{sv\_code/tb\_sng\_experiment.sv}}]{../sv_code/tb_sng_experiment.sv}
+
 \end{document}

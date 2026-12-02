@@ -1,0 +1,134 @@
+\relax 
+\providecommand{\transparent@use}[1]{}
+\citation{memristor_stochasticity}
+\citation{stochastic_computing}
+\citation{stochastic_computing_systems}
+\citation{stochastic_computing_systems}
+\citation{stochastic_computing_systems}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {II}Background}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Stochastic Computing}{1}{}\protected@file@percent }
+\citation{manohar2015}
+\citation{nna}
+\citation{firfilters}
+\citation{biomedical}
+\citation{imageprocessing}
+\citation{audiofiltering}
+\citation{sn_stream_independance}
+\citation{survey_of_stochastic_computing}
+\citation{sn_stream_independance}
+\citation{sn_stream_independance}
+\citation{LFSR_seeding}
+\citation{LFSR_seeding}
+\citation{low_discrepancy}
+\citation{sng_cost_reram}
+\citation{scrimp}
+\citation{chua1971memristor}
+\citation{chua1976memristive}
+\citation{Strukov2008}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Correlation}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-C}}Stochastic Number Generators}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-D}}Memristors}{2}{}\protected@file@percent }
+\citation{memristor_stochasticity}
+\citation{gaba2013stochastic}
+\citation{memristor_stochasticity}
+\citation{memristor_stochasticity}
+\@writefile{toc}{\contentsline {section}{\numberline {III}Design \& Methodology}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}Platform and Overview}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}Switching Model}{3}{}\protected@file@percent }
+\newlabel{eq:pswitch}{{6}{3}{}{equation.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces RTL Modules}}{3}{}\protected@file@percent }
+\newlabel{tab:modules}{{I}{3}{}{table.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Datapath. Each SNG's voltage code indexes its own $P_{switch}$ LUT. The latched threshold $T$ is compared with a permuted ($\pi $) LFSR value $R$. The streams drive the AND multiplier and MUX adder, and ones are counted over $L$ cycles and reported to the host over UART.}}{3}{}\protected@file@percent }
+\newlabel{fig:block}{{1}{3}{}{figure.1}{}}
+\newlabel{eq:threshold}{{7}{3}{}{equation.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Lookup Tables}{3}{}\protected@file@percent }
+\citation{LFSR_seeding}
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Emulated Device Parameters}}{4}{}\protected@file@percent }
+\newlabel{tab:devices}{{II}{4}{}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces LFSR Settings}}{4}{}\protected@file@percent }
+\newlabel{tab:lfsr}{{III}{4}{}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-D}}Random Source}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-E}}Stochastic Number Generator}{4}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Control FSM. Each run receives a 14-byte configuration packet, loads thresholds and seeds, runs the SNGs for $L$ cycles, and returns the five counts. An incomplete packet times out back to IDLE.}}{4}{}\protected@file@percent }
+\newlabel{fig:fsm}{{2}{4}{}{figure.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Host Packet Format (16-bit Little-Endian Words)}}{4}{}\protected@file@percent }
+\newlabel{tab:packet}{{IV}{4}{}{table.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-F}}Control FSM}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-G}}Serial Link and Experiment Top Level}{4}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-H}}Board Demonstration}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-I}}Build Flow}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces Board Demonstration Controls}}{5}{}\protected@file@percent }
+\newlabel{tab:controls}{{V}{5}{}{table.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces The board demonstration on the Nexys~4~DDR. The left four digits show the selected stream's expected ones per 65,535 bits and the right four its measured count, in hexadecimal. LEDs LD0--LD4 show the live $a$, $b$, $s$, $a\cdot b$, and MUX bits.}}{5}{}\protected@file@percent }
+\newlabel{fig:board}{{3}{5}{}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-J}}Host Software and Experiments}{5}{}\protected@file@percent }
+\newlabel{eq:enc}{{8}{5}{}{equation.8}{}}
+\newlabel{eq:arith}{{9}{6}{}{equation.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-K}}Image Processing Case Study}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-L}}Verification}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Results}{6}{}\protected@file@percent }
+\newlabel{sec:results}{{IV}{6}{}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Implementation and Hardware Agreement}{6}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {VI}{\ignorespaces Verification Summary}}{6}{}\protected@file@percent }
+\newlabel{tab:verif}{{VI}{6}{}{table.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VII}{\ignorespaces Resource Use of the Experiment Design (XC7A100T)}}{6}{}\protected@file@percent }
+\newlabel{tab:util}{{VII}{6}{}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Encoding Accuracy}{6}{}\protected@file@percent }
+\citation{low_discrepancy}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Measured fraction of ones at $L = 256$ (dots) against each device's $P_{switch}(V)$ (lines).}}{7}{}\protected@file@percent }
+\newlabel{fig:transfer}{{4}{7}{}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {VIII}{\ignorespaces RMS Encoding Error ($\times 10^{-3}$)}}{7}{}\protected@file@percent }
+\newlabel{tab:enc}{{VIII}{7}{}{table.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}Arithmetic Error}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-D}}Image Processing Case Study}{7}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces RMS encoding error against bitstream length, over codes with $0.01 \le P_{switch} \le 0.99$. The full-period point is in Table~\ref {tab:enc}.}}{7}{}\protected@file@percent }
+\newlabel{fig:encerr}{{5}{7}{}{figure.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {IX}{\ignorespaces RMS Arithmetic Error ($\times 10^{-3}$)}}{7}{}\protected@file@percent }
+\newlabel{tab:arith}{{IX}{7}{}{table.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Conclusion}{7}{}\protected@file@percent }
+\bibstyle{plain}
+\bibdata{citations}
+\bibcite{sn_stream_independance}{1}
+\bibcite{survey_of_stochastic_computing}{2}
+\bibcite{low_discrepancy}{3}
+\bibcite{imageprocessing}{4}
+\bibcite{LFSR_seeding}{5}
+\bibcite{biomedical}{6}
+\bibcite{audiofiltering}{7}
+\bibcite{nna}{8}
+\bibcite{chua1971memristor}{9}
+\bibcite{chua1976memristive}{10}
+\bibcite{sng_cost_reram}{11}
+\bibcite{gaba2013stochastic}{12}
+\bibcite{stochastic_computing}{13}
+\bibcite{stochastic_computing_systems}{14}
+\bibcite{scrimp}{15}
+\bibcite{firfilters}{16}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces RMS arithmetic error against bitstream length over 256 random operand pairs. Dashed lines show an ideal random bitstream.}}{8}{}\protected@file@percent }
+\newlabel{fig:arith}{{6}{8}{}{figure.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Brightness scaling by 0.35 on the FPGA: input ramp, exact result, and hardware outputs with PSNR at three bitstream lengths.}}{8}{}\protected@file@percent }
+\newlabel{fig:image}{{7}{8}{}{figure.7}{}}
+\@writefile{toc}{\contentsline {section}{References}{8}{}\protected@file@percent }
+\bibcite{manohar2015}{17}
+\bibcite{memristor_stochasticity}{18}
+\bibcite{Strukov2008}{19}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {1}16-bit LFSR and bit permutation: \texttt  {sv\_code/lfsr\_shuffle.sv}}{10}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2}Threshold lookup table: \texttt  {sv\_code/sng\_lut.sv}}{11}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3}Comparator: \texttt  {sv\_code/sng\_comparator.sv}}{12}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4}Stochastic number generator: \texttt  {sv\_code/sng.sv}}{12}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {5}Control FSM: \texttt  {sv\_code/sng\_controller.sv}}{13}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6}Controller, SNGs, and arithmetic: \texttt  {sv\_code/sng\_experiment.sv}}{14}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7}UART: \texttt  {sv\_code/uart.sv}}{15}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8}Experiment top level: \texttt  {sv\_code/experiment\_top.sv}}{17}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {9}Board demonstration top level: \texttt  {sv\_code/nexys4ddr\_top.sv}}{18}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {10}Seven-segment display driver: \texttt  {sv\_code/seven\_seg.sv}}{22}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {11}Image study top level: \texttt  {sng\_project\_images/nexys4ddr\_image\_top.sv}}{24}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {12}Image UART: \texttt  {sng\_image\_demo/demo\_uart.sv}}{24}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {13}Stand-alone image demonstration top level: \texttt  {sng\_image\_demo/image\_top.sv}}{25}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {14}Comparator testbench: \texttt  {sv\_code/tb\_sng\_comparator.sv}}{27}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {15}SNG testbench: \texttt  {sv\_code/tb\_sng.sv}}{28}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {16}Board demonstration testbench: \texttt  {sv\_code/tb\_nexys4ddr\_top.sv}}{31}{}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {17}Controller integration testbench: \texttt  {sv\_code/tb\_sng\_experiment.sv}}{34}{}\protected@file@percent }
+\gdef\svg@ink@ver@settings{{\m@ne }{inkscape}{\m@ne }}
+\gdef \@abspage@last{35}

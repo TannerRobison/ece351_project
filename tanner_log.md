@@ -1,5 +1,178 @@
 # Tanner's Design Log
 
+## 2026-11-01: LFSR with bit shuffle
+
+Log written with Claude Code (Opus 5.5) from the committed RTL.
+
+### Goal
+
+Build the random source for each SNG: the LFSR and "pi" blocks in Fig. 1 of
+the proposal. It stands in for the memristor's intrinsic randomness and feeds
+R to the comparator, which outputs 1 when R <= T.
+
+### Files added
+
+| File | Purpose |
+|---|---|
+| `sv_code/lfsr_shuffle.sv` | 16-bit Fibonacci LFSR followed by a fixed bit permutation |
+
+### Design decisions
+
+- **16 bits, fixed.** Matches the 16-bit LUT thresholds, so R and T compare
+  directly with no scaling.
+- **Fibonacci form.** Each step ANDs the state with `TAPS`, XOR-reduces the
+  result to one feedback bit, shifts left, and puts the feedback in bit 0.
+  `TAPS` is a parameter, so each SNG can use its own polynomial.
+- **Maximal length.** The LFSR visits all 65,535 nonzero states once per
+  period. Over one period, exactly T of the values 1..65,535 satisfy R <= T,
+  so the fraction of 1s is exactly T / 65,535. This sets the LUT scaling,
+  T = round(P * 65,535).
+- **One polynomial per SNG.** LFSRs that share a polynomial produce shifted
+  copies of the same sequence, which correlates their streams. Each SNG
+  gets different taps:
+
+  | SNG | TAPS | Polynomial | SHUFFLE_MAP |
+  |---|---|---|---|
+  | A | `16'hB400` | x^16 + x^14 + x^13 + x^11 + 1 | `64'h02A8_D316_79CE_4F5B` |
+  | B | `16'hD008` | x^16 + x^15 + x^13 + x^4 + 1 | `64'hB649_A320_17F5_DEC8` |
+  | S | `16'h8016` | x^16 + x^5 + x^3 + x^2 + 1 | `64'h809E_B7DF_C3A1_6524` |
+
+- **Bit shuffle.** Consecutive Fibonacci states are the previous state shifted
+  by one bit, so raw values are strongly related from cycle to cycle. Output
+  bit r[i] is wired to the state bit named by the i-th hex digit of
+  `SHUFFLE_MAP`. It is a constant, so it synthesizes to wiring with no logic.
+  A permutation only reorders bits, so R still covers every nonzero value
+  once per period and the exact-count property holds.
+- **Compile-time check.** A function walks the 16 hex digits and marks each
+  bit index it sees. If any index is repeated or missing, elaboration stops
+  with `$error`, instead of silently producing a biased R.
+- **Seed 0 maps to 1.** The all-zeros state locks the LFSR up, so loading a
+  zero seed loads 1. Reset also loads 1.
+- **Control priority rst > load > en.** `load` seeds the LFSR for a new run;
+  `en` steps it once per stream bit; otherwise the state holds, so a paused
+  stream stays frozen.
+
+### Verification
+
+Covered by `tb_sng.sv` (2026-11-03 entry): the full-period count checks fail
+unless every LFSR is maximal length and every shuffle is a valid permutation.
+
+### Later finding (2026-12-01)
+
+In the bit-exact Python model, the shuffle barely changes the single-stream
+encoding error. With consecutive LFSR states, the RMS error is about 1.4x an
+ideal random bitstream with or without the shuffle (1.29-1.41x shuffled,
+1.38-1.42x identity map, L = 16-4096). The same values in random order give
+1.00x. The remaining correlation comes from consecutive states sharing 15 of
+16 bits.
+
+## 2026-11-03: Threshold LUT
+
+Log written with Claude Code (Opus 5.5) from the committed RTL.
+
+### Goal
+
+Store each device's switching curve on the FPGA: the "LUT" and "T" blocks in
+Fig. 1. The voltage code addresses the table, and the output is the threshold
+T for that code.
+
+### Files added
+
+| File | Purpose |
+|---|---|
+| `sv_code/sng_lut.sv` | 2048 x 16 ROM loaded from a `.mem` file, with a registered read |
+
+### Design decisions
+
+- **Contents from Ren's model.** Entry k is T_k = round(P_switch(V_k) * 65,535)
+  from `Python_Code/switchingmodel.py`. `LUT_FILE` picks the file, so each SNG
+  loads its own `lut_a/b/s.mem` to emulate device-to-device variation.
+- **`$readmemh` at elaboration.** In Vivado this becomes the block RAM's
+  initial contents in the bitstream. In simulation it runs once at time 0.
+  Nothing writes the array, so it behaves as a ROM.
+- **Registered read with enable.** `data` updates only on a clock edge with
+  `rd_en` high. That is the form Vivado maps to block RAM (2048 x 16 =
+  32 Kbit, one block per SNG) instead of LUT logic.
+- **The output register is the T latch.** With `rd_en` low, `data` holds, so
+  T stays fixed for the whole run even if the code input changes. No separate
+  threshold register is needed.
+- **Parameterized size.** `DEPTH` and `WIDTH` default to 2048 and 16, and the
+  address width is `$clog2(DEPTH)`, so an 11-bit code indexes the table.
+
+### Verification
+
+Covered by `tb_sng.sv`: after every load, each SNG's threshold must equal the
+entry in its own `.mem` file, read independently by the testbench.
+
+## 2026-11-03: SNG module and testbench
+
+Log written with Claude Code (Opus 5.5) from the committed RTL.
+
+### Goal
+
+Combine the LUT, LFSR with shuffle, and Ivan's comparator into one complete
+stochastic number generator: one gray "SNG" box in Fig. 1. Its output is a
+stream whose fraction of 1s approximates P_switch(V_k) = T / 65,535.
+
+### Files added
+
+| File | Purpose |
+|---|---|
+| `sv_code/sng.sv` | One SNG: `sng_lut` -> T, `lfsr_shuffle` -> R, `sng_comparator` -> R <= T |
+| `sv_code/tb_sng.sv` | Self-checking testbench with all three SNGs |
+| `sv_code/tb_sng.gtkw` | Saved GTKWave view for the testbench's waveform |
+
+### Design decisions
+
+- **Interface built for the control FSM.**
+  - `load` is both the LUT's read enable and the LFSR's seed load, so T is
+    latched and the LFSR seeded on the same clock edge (the FSM's LOAD state).
+  - `en` steps the LFSR once per stream bit (the RUN state).
+- **Combinational output.** `stoch_bit` comes straight from the comparator, so
+  it is valid in the cycle right after `load`, before the first step. The
+  first counted bit uses the seeded state.
+- **`threshold` is an output.** The latched T is exposed so a top level can
+  show or check it without reaching into the hierarchy.
+- **Reset only touches the LFSR.** T lives in the block RAM output register,
+  which a load always refreshes before a run.
+- **Per-SNG settings are parameters.** `LUT_FILE`, `TAPS`, and `SHUFFLE_MAP`
+  default to SNG A's settings; the header lists all three.
+
+### Testbench
+
+`tb_sng.sv` builds SNG A, B, and S with their real LUT files, taps, and
+shuffles. They share `clk`, `rst`, `load`, and `en`, as they will under the
+FSM. Tasks `load_all` and `run` emulate the FSM's LOAD and RUN states. Seeds
+are `ACE1`, `1D2B`, and `7F31`. Inputs change on the falling edge.
+
+| Test | What it checks |
+|---|---|
+| 1. Full period | For codes 0, 512, 1024, 1342, 1500, 1800, and 2047, the count of 1s over 65,535 steps equals T exactly on all three SNGs |
+| 2. Short stream | At L = 1024 with code 1342, each SNG's fraction of 1s is within 0.07 of T / 65,535 (4 sigma at p = 0.5 is about 0.0625) |
+| 3. Reload | Recording 64 bits, wandering off, loading another code, then reloading the original code and seed repeats the same 64 bits |
+| 4. Freeze | With `en` low, R holds for 10 clocks |
+
+Code 1342 is found by searching LUT A for the entry closest to 32,767, the
+same way `switchingmodel.py` picks its 0.5 code.
+
+Full-period thresholds checked in test 1 (hex, A / B / S):
+
+| Code | T_A | T_B | T_S |
+|---|---|---|---|
+| 0 | 0001 | 0001 | 0001 |
+| 512 | 0047 | 004F | 0040 |
+| 1024 | 0E80 | 10BB | 0C9B |
+| 1342 | 803A | 8FE7 | 71B3 |
+| 1500 | E850 | F165 | DCE7 |
+| 1800 | FFFF | FFFF | FFFF |
+| 2047 | FFFF | FFFF | FFFF |
+
+Any failure stops with `$fatal`. Result: PASS.
+
+Waveforms: `+wave` dumps `tb_sng.fst`, and `sv_code/tb_sng.gtkw` opens it at
+the start of test 2 with each SNG's code, seed, threshold, LFSR state, R, and
+output bit. A `test_id` signal marks which test is running.
+
 ## 2026-11-09: Nexys 4 DDR top level, constraints, and 7-segment readout
 
 Written with Claude Code (Opus 5.5).
@@ -238,3 +411,71 @@ verilator --binary --timing -Wno-fatal -Wno-lint --top-module tb_nexys4ddr_top \
   (not only `lut_a.mem`), and `tb_nexys4ddr_top.sv` to the simulation sources.
 - [ ] After synthesis, utilization should show 3 RAMB36, with no
   `Synth 8-4445` warnings.
+
+## 2026-12-01: UART experiment top, host sweeps, and metrics
+
+Written with Claude Code (Opus 5.5).
+
+### Goal
+
+Collect the two metrics from the proposal on hardware: encoding accuracy of
+the voltage-to-probability mapping, and arithmetic error against bitstream
+length. Ivan's controller (`sng_experiment.sv`) only had byte ports, so it
+needed a UART, a board top, and a host script.
+
+### Files added
+
+| File | Purpose |
+|---|---|
+| `sv_code/uart.sv` | 115200 8N1 UART, serial logic from `sng_image_demo/demo_uart.sv`, valid/ready handshake to match the controller |
+| `sv_code/experiment_top.sv` | Board top: reset synchronizer, UART, `sng_experiment`; seven-segment anodes held off |
+| `constraints/experiment.xdc` | Clock, reset, UART (C4 in, D4 out), anodes |
+| `experiment/build.tcl` | Builds a fresh Vivado project in `experiment/build/` and copies `bitstream/experiment_top.bit` |
+| `experiment/sng_host.py` | Serial protocol and a bit-exact Python model of `sng_experiment` |
+| `experiment/sweep.py` | `selftest`, `check`, `encoding`, and `arithmetic` commands; one CSV row per run |
+| `experiment/plot.py` | Metrics CSVs, tables, and the report figures |
+
+Also fixed: `constraints/nexys4ddr.xdc` had unresolved merge-conflict markers
+from merge `51782bf`.
+
+### Design decisions
+
+- **Separate top and build script.** The switch demo's Vivado project stays
+  untouched; the experiment builds from a script with its own XDC.
+- **Bit-exact model.** Each LFSR's full period is precomputed, and a seed just
+  picks the starting point. The model reproduces all reference counts in
+  `tb_sng_experiment.sv`. The host checks every board reply against it.
+- **Encoding sweep.** All 2048 codes on all three SNGs at L = 2^4..2^15 and
+  65535, fresh random seeds per run (26,624 runs). Error is measured against
+  the switching model, over codes with 0.01 <= P <= 0.99.
+- **Arithmetic sweep.** 256 random operand pairs, codes from each device's own
+  LUT, S at code 1363, same pairs at every L (3,328 runs). Error is measured
+  against p_a p_b and (p_a + p_b)/2 with p = T/65535.
+- **Ideal reference.** sqrt(p(1-p)/L), the error of a truly random bitstream.
+
+### Verification
+
+- Verilator lint clean on the new files.
+- Host serial path tested against a fake FPGA on a pseudo-terminal.
+- Board: all 29,952 sweep runs matched the model bit for bit.
+
+### Results
+
+| L | Encoding RMS (SNG A) | Multiply RMS | Scaled add RMS |
+|---|---|---|---|
+| 16 | 0.104 | 0.109 | 0.133 |
+| 256 | 0.0288 | 0.0290 | 0.0340 |
+| 4096 | 0.00704 | 0.00716 | 0.00787 |
+| 32768 | 0.00177 | 0.00209 | 0.00251 |
+| 65535 | 4.4e-6 | 6.7e-4 | 1.2e-3 |
+
+- Errors fall as 1/sqrt(L). At the full period the encoding error is only LUT
+  rounding.
+- Errors are 1.2-1.5x the ideal for L <= 4096. Feeding the model the same LFSR
+  values in random order brings this to 1.00x, so the excess is correlation
+  between consecutive LFSR states.
+
+### Problems encountered
+
+- Ren's image runs took ~16 ms per request, far above the 2.2 ms serial
+  transfer, most likely the USB-UART bridge's 16 ms latency timer.
